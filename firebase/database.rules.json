@@ -1,0 +1,76 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "driverLocations": {
+      ".indexOn": ["geohash", "updatedAt"],
+      "$driverId": {
+        ".read": false,
+        ".write": "auth != null && auth.uid === $driverId && auth.token.role === 'driver'",
+        ".validate": "newData.val() === null || newData.hasChildren(['lat', 'lng', 'geohash', 'heading', 'speed', 'accuracy', 'category', 'online', 'updatedAt'])",
+        "lat": { ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90" },
+        "lng": { ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180" },
+        "geohash": { ".validate": "newData.isString() && newData.val().length >= 5 && newData.val().length <= 12" },
+        "heading": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 360" },
+        "speed": { ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 60" },
+        "accuracy": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "category": { ".validate": "newData.isString() && newData.val().matches(/^(BIKE|AUTO|MINI|PREMIUM|XL)$/)" },
+        "online": { ".validate": "newData.isBoolean()" },
+        "available": { ".validate": "newData.isBoolean()" },
+        "verified": { ".validate": "newData.isBoolean()" },
+        "rating": { ".validate": "newData.isNumber()" },
+        "updatedAt": { ".validate": "newData.val() === now" },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "driverPresence": {
+      "$driverId": {
+        ".read": false,
+        ".write": "auth != null && auth.uid === $driverId",
+        ".validate": "newData.val() === null || (newData.hasChildren(['online', 'lastSeen']) && newData.child('online').isBoolean())"
+      }
+    },
+
+    "rideTracking": {
+      "$rideId": {
+        ".read": "auth != null && (data.child('passengerId').val() === auth.uid || data.child('driverId').val() === auth.uid)",
+        "driverId": { ".validate": false },
+        "passengerId": { ".validate": false },
+        "startedAt": { ".validate": false },
+        "location": {
+          ".write": "auth != null && data.parent().child('driverId').val() === auth.uid",
+          ".validate": "newData.hasChildren(['lat', 'lng', 'heading', 'updatedAt'])",
+          "lat": { ".validate": "newData.isNumber()" },
+          "lng": { ".validate": "newData.isNumber()" },
+          "heading": { ".validate": "newData.isNumber()" },
+          "speed": { ".validate": "newData.isNumber()" },
+          "etaSeconds": { ".validate": "newData.isNumber()" },
+          "updatedAt": { ".validate": "newData.val() === now" },
+          "$other": { ".validate": false }
+        }
+      }
+    },
+
+    "ridePresence": {
+      "$rideId": {
+        ".read": "auth != null && (root.child('rideTracking').child($rideId).child('passengerId').val() === auth.uid || root.child('rideTracking').child($rideId).child('driverId').val() === auth.uid)",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && (root.child('rideTracking').child($rideId).child('passengerId').val() === auth.uid || root.child('rideTracking').child($rideId).child('driverId').val() === auth.uid)",
+          ".validate": "newData.val() === null || newData.isBoolean()"
+        }
+      }
+    },
+
+    "rideTyping": {
+      "$rideId": {
+        ".read": "auth != null && (root.child('rideTracking').child($rideId).child('passengerId').val() === auth.uid || root.child('rideTracking').child($rideId).child('driverId').val() === auth.uid)",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && (root.child('rideTracking').child($rideId).child('passengerId').val() === auth.uid || root.child('rideTracking').child($rideId).child('driverId').val() === auth.uid)",
+          ".validate": "newData.val() === null || newData.isBoolean()"
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,49 @@
+included:
+  - App
+  - Core
+  - Domain
+  - Data
+  - Features
+  - Services
+  - Shared
+  - RideSyncWidgets
+  - Packages/RideSyncKit/Sources
+excluded:
+  - build
+  - DerivedData
+  - backend
+opt_in_rules:
+  - force_unwrapping
+  - empty_count
+  - first_where
+  - contains_over_first_not_nil
+  - private_action
+  - redundant_nil_coalescing
+  - sorted_first_last
+  - toggle_bool
+  - unowned_variable_capture
+  - weak_delegate
+disabled_rules:
+  - todo
+  - trailing_comma
+  - identifier_name
+  - nesting
+line_length:
+  warning: 160
+  error: 220
+  ignores_urls: true
+type_body_length:
+  warning: 400
+  error: 600
+file_length:
+  warning: 600
+  error: 900
+function_body_length:
+  warning: 80
+  error: 120
+cyclomatic_complexity:
+  warning: 15
+  error: 25
+force_unwrapping:
+  severity: warning
+reporter: xcode

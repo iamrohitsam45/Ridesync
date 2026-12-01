@@ -1,0 +1,21 @@
+{
+  "description": "Hand-computed fare vectors. Both RideSyncKit (Swift) and backend/functions (TypeScript) tests assert against this file so client estimates and server-authoritative fares can never drift. All amounts in paise.",
+  "vectors": [
+    { "name": "mini 5km 15min", "category": "MINI", "distanceMeters": 5000, "durationSeconds": 900, "surgeBasisPoints": 10000, "promo": null,
+      "expected": { "distanceCharge": 7500, "timeCharge": 3000, "surgeCharge": 0, "bookingFee": 500, "discount": 0, "minimumFareAdjustment": 0, "total": 17000 } },
+    { "name": "bike short hop", "category": "BIKE", "distanceMeters": 500, "durationSeconds": 120, "surgeBasisPoints": 10000, "promo": null,
+      "expected": { "distanceCharge": 400, "timeCharge": 200, "surgeCharge": 0, "bookingFee": 200, "discount": 0, "minimumFareAdjustment": 0, "total": 3300 } },
+    { "name": "bike minimum fare", "category": "BIKE", "distanceMeters": 100, "durationSeconds": 30, "surgeBasisPoints": 10000, "promo": null,
+      "expected": { "distanceCharge": 80, "timeCharge": 50, "surgeCharge": 0, "bookingFee": 200, "discount": 0, "minimumFareAdjustment": 170, "total": 3000 } },
+    { "name": "auto 1.5x surge", "category": "AUTO", "distanceMeters": 7300, "durationSeconds": 1250, "surgeBasisPoints": 15000, "promo": null,
+      "expected": { "distanceCharge": 8760, "timeCharge": 3125, "surgeCharge": 7943, "bookingFee": 300, "discount": 0, "minimumFareAdjustment": 0, "total": 24100 } },
+    { "name": "premium 20% capped promo", "category": "PREMIUM", "distanceMeters": 12000, "durationSeconds": 1800, "surgeBasisPoints": 10000,
+      "promo": { "type": "percentage", "code": "SAVE20", "basisPoints": 2000, "maxDiscount": 5000 },
+      "expected": { "distanceCharge": 26400, "timeCharge": 9000, "surgeCharge": 0, "bookingFee": 800, "discount": 5000, "minimumFareAdjustment": 0, "total": 41200 } },
+    { "name": "xl flat promo exceeds fare, floored to minimum", "category": "XL", "distanceMeters": 0, "durationSeconds": 0, "surgeBasisPoints": 10000,
+      "promo": { "type": "flat", "code": "FLAT500", "amount": 50000 },
+      "expected": { "distanceCharge": 0, "timeCharge": 0, "surgeCharge": 0, "bookingFee": 1000, "discount": 16000, "minimumFareAdjustment": 19000, "total": 19000 } },
+    { "name": "mini rounding 1.25x", "category": "MINI", "distanceMeters": 3333, "durationSeconds": 401, "surgeBasisPoints": 12500, "promo": null,
+      "expected": { "distanceCharge": 5000, "timeCharge": 1337, "surgeCharge": 3084, "bookingFee": 500, "discount": 0, "minimumFareAdjustment": 0, "total": 15900 } }
+  ]
+}

@@ -1,0 +1,31 @@
+default_platform(:ios)
+
+platform :ios do
+  before_all do
+    sh("cd .. && xcodegen generate")
+  end
+
+  desc "Lint, unit tests and UI tests (Demo configuration)"
+  lane :test do
+    swiftlint(mode: :lint, strict: true, config_file: ".swiftlint.yml")
+    run_tests(scheme: "RideSync", configuration: "Demo", devices: ["iPhone 16 Pro"], code_coverage: true, result_bundle: true)
+  end
+
+  desc "Capture App Store screenshots in Demo mode"
+  lane :screenshots do
+    capture_screenshots(scheme: "RideSync", devices: ["iPhone 16 Pro", "iPhone SE (3rd generation)"], launch_arguments: ["-RSEnvironment demo"])
+  end
+
+  desc "Build and upload to TestFlight. Requires an App Store Connect API key (never committed) — runs only when explicitly invoked."
+  lane :beta do
+    api_key = app_store_connect_api_key(
+      key_id: ENV.fetch("ASC_KEY_ID"),
+      issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+      key_content: ENV.fetch("ASC_KEY_CONTENT"),
+      is_key_content_base64: true
+    )
+    increment_build_number(build_number: latest_testflight_build_number(api_key: api_key) + 1)
+    build_app(scheme: "RideSync", configuration: "Release", export_method: "app-store")
+    upload_to_testflight(api_key: api_key, skip_waiting_for_build_processing: true)
+  end
+end

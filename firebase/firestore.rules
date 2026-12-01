@@ -1,0 +1,146 @@
+rules_version = '2';
+
+// RideSync — least-privilege Firestore rules.
+// Principle: all business-critical writes (rides, payments, wallets, roles, earnings, ratings)
+// go through Cloud Functions using the Admin SDK. Clients may only read what they participate in,
+// and write a tiny set of self-owned, validated fields.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function isUser(uid) { return signedIn() && request.auth.uid == uid; }
+    function isAdmin() { return signedIn() && request.auth.token.role == 'admin'; }
+    function onlyChanges(fields) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields); }
+    function rideData(rideId) { return get(/databases/$(database)/documents/rides/$(rideId)).data; }
+    function isParticipant(rideId) { return signedIn() && request.auth.uid in rideData(rideId).participants; }
+
+    // ---- Users: read own; update only harmless profile fields (never role, rating, activeRideId).
+    match /users/{uid} {
+      allow read: if isUser(uid) || isAdmin();
+      allow update: if isUser(uid)
+        && onlyChanges(['fullName', 'fcmTokens', 'trustedContacts', 'photoURL'])
+        && (!('fullName' in request.resource.data) || (request.resource.data.fullName is string && request.resource.data.fullName.size() <= 80))
+        && (!('fcmTokens' in request.resource.data) || (request.resource.data.fcmTokens is list && request.resource.data.fcmTokens.size() <= 10))
+        && (!('trustedContacts' in request.resource.data) || (request.resource.data.trustedContacts is list && request.resource.data.trustedContacts.size() <= 5));
+      allow create, delete: if false;
+    }
+
+    // ---- Drivers / vehicles: owner + admin read; writes only via functions (verification is server-side).
+    match /drivers/{driverId} {
+      allow read: if isUser(driverId) || isAdmin();
+      allow write: if false;
+    }
+    match /vehicles/{vehicleId} {
+      allow read: if isUser(resource.data.ownerId) || isAdmin();
+      allow write: if false;
+    }
+
+    // ---- Rides: participants only.
+    match /rides/{rideId} {
+      allow read: if (signedIn() && request.auth.uid in resource.data.participants) || isAdmin();
+      allow write: if false;
+
+      match /events/{eventId} {
+        allow read: if isParticipant(rideId) || isAdmin();
+        allow write: if false;
+      }
+
+      // Chat: only passenger + assigned driver, only while the ride is live, sender must be self.
+      match /messages/{messageId} {
+        allow read: if isParticipant(rideId) || isAdmin();
+        allow create: if isParticipant(rideId)
+          && rideData(rideId).status in ['DRIVER_ASSIGNED', 'DRIVER_EN_ROUTE', 'DRIVER_ARRIVED', 'IN_PROGRESS']
+          && request.resource.data.keys().hasOnly(['senderId', 'text', 'sentAt', 'clientId'])
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 500
+          && request.resource.data.sentAt == request.time;
+        // Recipient may mark as read; nobody may edit text or delete.
+        allow update: if isParticipant(rideId)
+          && resource.data.senderId != request.auth.uid
+          && onlyChanges(['readAt'])
+          && request.resource.data.readAt == request.time;
+        allow delete: if false;
+      }
+
+      // Offers are visible only to the driver they were sent to.
+      match /offers/{driverId} {
+        allow read: if isUser(driverId) || isAdmin();
+        allow write: if false;
+      }
+
+      // Ride PIN: passenger only. The driver submits a guess through verifyRideOTP.
+      match /private/{docId} {
+        allow read: if signedIn() && resource.data.passengerId == request.auth.uid;
+        allow write: if false;
+      }
+    }
+
+    // Collection-group query used by the driver app to listen for its pending offers.
+    match /{path=**}/offers/{offerId} {
+      allow read: if signedIn() && resource.data.driverId == request.auth.uid;
+    }
+
+    // ---- Money: read-only for the parties involved; all writes server-side.
+    match /payments/{paymentId} {
+      allow read: if signedIn() && (resource.data.payerId == request.auth.uid || resource.data.driverId == request.auth.uid) || isAdmin();
+      allow write: if false;
+    }
+    match /wallets/{uid} {
+      allow read: if isUser(uid) || isAdmin();
+      allow write: if false;
+      match /transactions/{txId} {
+        allow read: if isUser(uid) || isAdmin();
+        allow write: if false;
+      }
+    }
+    match /driverEarnings/{driverId} {
+      allow read: if isUser(driverId) || isAdmin();
+      allow write: if false;
+    }
+    match /ratings/{ratingId} {
+      allow read: if signedIn() && (resource.data.passengerId == request.auth.uid || resource.data.driverId == request.auth.uid) || isAdmin();
+      allow write: if false;
+    }
+
+    // ---- Notifications: owner reads and may only flip `read`.
+    match /notifications/{uid}/items/{itemId} {
+      allow read: if isUser(uid);
+      allow update: if isUser(uid) && onlyChanges(['read']) && request.resource.data.read is bool;
+      allow create, delete: if false;
+    }
+
+    // ---- Saved places: fully owned by the user, schema-validated.
+    match /savedPlaces/{uid}/places/{placeId} {
+      allow read, delete: if isUser(uid);
+      allow create, update: if isUser(uid)
+        && request.resource.data.keys().hasOnly(['kind', 'name', 'address', 'lat', 'lng', 'updatedAt'])
+        && request.resource.data.kind in ['home', 'work', 'other']
+        && request.resource.data.name is string && request.resource.data.name.size() <= 120
+        && request.resource.data.address is string && request.resource.data.address.size() <= 300
+        && request.resource.data.lat is number && request.resource.data.lat >= -90 && request.resource.data.lat <= 90
+        && request.resource.data.lng is number && request.resource.data.lng >= -180 && request.resource.data.lng <= 180;
+    }
+
+    match /supportTickets/{ticketId} {
+      allow read: if signedIn() && resource.data.userId == request.auth.uid || isAdmin();
+      allow write: if false;
+    }
+
+    // Non-sensitive config (e.g. surge display) may be read; promo codes are never enumerable.
+    match /config/{docId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+    match /promoCodes/{code} { allow read, write: if false; }
+    match /auditLogs/{eventId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+    match /rateLimits/{id} { allow read, write: if false; }
+    match /idempotency/{id} { allow read, write: if false; }
+
+    // Default deny.
+    match /{document=**} { allow read, write: if false; }
+  }
+}

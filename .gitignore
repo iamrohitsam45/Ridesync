@@ -1,0 +1,46 @@
+# Xcode
+build/
+DerivedData/
+*.xcodeproj/
+!*.xcodeproj/project.pbxproj
+*.xcworkspace/xcuserdata/
+xcuserdata/
+*.xcuserstate
+.swiftpm/
+.build/
+
+# Generated project (regenerate with `make project`)
+RideSync.xcodeproj/
+
+# Secrets — never commit
+GoogleService-Info.plist
+.firebaserc
+*.p8
+*.p12
+*.mobileprovision
+service-account*.json
+**/serviceAccount*.json
+.env
+.env.*
+backend/functions/.secret.local
+backend/functions/.runtimeconfig.json
+fastlane/.env*
+
+# Node / Firebase
+node_modules/
+backend/functions/lib/
+firebase-debug.log
+firestore-debug.log
+database-debug.log
+ui-debug.log
+firebase/emulator-data/
+coverage/
+
+# Fastlane
+fastlane/report.xml
+fastlane/Preview.html
+fastlane/screenshots/
+fastlane/test_output/
+
+# macOS
+.DS_Store

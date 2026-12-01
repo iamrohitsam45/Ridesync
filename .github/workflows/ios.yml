@@ -1,0 +1,58 @@
+name: iOS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  domain-kit:
+    name: RideSyncKit + simulation engine (Linux)
+    runs-on: ubuntu-latest
+    container: swift:5.10
+    steps:
+      - uses: actions/checkout@v4
+      - name: RideSyncKit tests
+        run: cd Packages/RideSyncKit && swift test --enable-code-coverage
+      - name: App domain + Demo simulation tests
+        run: ./scripts/verify-linux.sh
+
+  build-and-test:
+    name: Build, unit & UI tests (Xcode)
+    runs-on: macos-15
+    needs: domain-kit
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_16.2.app || true
+      - name: Install tools
+        run: brew install xcodegen swiftlint xcbeautify
+      - name: SwiftLint
+        run: swiftlint --reporter github-actions-logging
+      - name: Generate project
+        run: xcodegen generate
+      - name: Build & unit tests
+        run: |
+          set -o pipefail
+          xcodebuild -scheme RideSync -configuration Demo \
+            -destination 'platform=iOS Simulator,name=iPhone 16 Pro' \
+            -only-testing:RideSyncTests -enableCodeCoverage YES \
+            -resultBundlePath TestResults.xcresult test | xcbeautify
+      - name: UI tests
+        run: |
+          set -o pipefail
+          xcodebuild -scheme RideSync -configuration Demo \
+            -destination 'platform=iOS Simulator,name=iPhone 16 Pro' \
+            -only-testing:RideSyncUITests test | xcbeautify
+      - name: Coverage report
+        if: always()
+        run: xcrun xccov view --report --only-targets TestResults.xcresult || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-results
+          path: TestResults.xcresult

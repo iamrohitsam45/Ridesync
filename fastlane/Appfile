@@ -1,0 +1,2 @@
+app_identifier("com.ridesync.app")
+# apple_id and team_id are supplied via environment (FASTLANE_USER / FASTLANE_TEAM_ID) — never committed.

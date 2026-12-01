@@ -1,0 +1,180 @@
+# XcodeGen spec — run `make setup` (or `xcodegen generate`) to produce RideSync.xcodeproj.
+name: RideSync
+options:
+  bundleIdPrefix: com.ridesync
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+configs:
+  Debug: debug
+  Demo: debug
+  Release: release
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: ""
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+  configs:
+    Debug:
+      RS_ENVIRONMENT: emulator
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
+    Demo:
+      RS_ENVIRONMENT: demo
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG DEMO
+    Release:
+      RS_ENVIRONMENT: production
+packages:
+  RideSyncKit:
+    path: Packages/RideSyncKit
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk
+    from: 11.4.0
+targets:
+  RideSync:
+    type: application
+    platform: iOS
+    sources:
+      - App
+      - Core
+      - Domain
+      - Data
+      - Features
+      - Services
+      - Shared
+      - path: Resources
+        excludes: ["Info.plist", "*.entitlements"]
+    info:
+      path: Resources/Info.plist
+      properties:
+        CFBundleDisplayName: RideSync
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        RSEnvironment: $(RS_ENVIRONMENT)
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        ITSAppUsesNonExemptEncryption: false
+        NSSupportsLiveActivities: true
+        NSLocationWhenInUseUsageDescription: RideSync uses your location to set your pickup point and show nearby rides.
+        NSLocationAlwaysAndWhenInUseUsageDescription: While you are driving an active trip, RideSync shares your location in the background so your passenger can track the ride. Tracking stops when you go offline or the trip ends.
+        NSFaceIDUsageDescription: Use Face ID to unlock RideSync.
+        NSCameraUsageDescription: Capture photos of your vehicle documents for verification.
+        NSPhotoLibraryUsageDescription: Choose photos of your vehicle documents for verification.
+        UIBackgroundModes: [location, remote-notification]
+        CFBundleURLTypes:
+          - CFBundleURLName: com.ridesync.app
+            CFBundleURLSchemes: [ridesync]
+    entitlements:
+      path: Resources/RideSync.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.ridesync.app]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ridesync.app
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1"
+    dependencies:
+      - package: RideSyncKit
+      - package: Firebase
+        product: FirebaseAuth
+      - package: Firebase
+        product: FirebaseFirestore
+      - package: Firebase
+        product: FirebaseDatabase
+      - package: Firebase
+        product: FirebaseFunctions
+      - package: Firebase
+        product: FirebaseStorage
+      - package: Firebase
+        product: FirebaseMessaging
+      - package: Firebase
+        product: FirebaseAnalytics
+      - package: Firebase
+        product: FirebaseCrashlytics
+      - package: Firebase
+        product: FirebaseRemoteConfig
+      - package: Firebase
+        product: FirebaseAppCheck
+      - package: Firebase
+        product: FirebasePerformance
+      - target: RideSyncWidgets
+        embed: true
+  RideSyncWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - RideSyncWidgets
+      - Shared
+    info:
+      path: RideSyncWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: RideSync Widgets
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: RideSyncWidgets/RideSyncWidgets.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.ridesync.app]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ridesync.app.widgets
+        TARGETED_DEVICE_FAMILY: "1"
+        SKIP_INSTALL: YES
+    dependencies:
+      - package: RideSyncKit
+  RideSyncTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [RideSyncTests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ridesync.app.tests
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: RideSync
+      - package: RideSyncKit
+  RideSyncUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [RideSyncUITests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ridesync.app.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: RideSync
+    dependencies:
+      - target: RideSync
+schemes:
+  RideSync:
+    build:
+      targets:
+        RideSync: all
+        RideSyncTests: [test]
+        RideSyncUITests: [test]
+    run:
+      config: Demo
+    test:
+      config: Demo
+      gatherCoverageData: true
+      coverageTargets: [RideSync]
+      targets: [RideSyncTests, RideSyncUITests]
+    profile:
+      config: Release
+    archive:
+      config: Release
+  RideSync-Emulator:
+    build:
+      targets:
+        RideSync: all
+    run:
+      config: Debug
